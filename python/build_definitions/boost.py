@@ -36,7 +36,7 @@ using {0} : {1} :
 
 class BoostDependency(Dependency):
     MAJOR_VERSION = 1
-    MINOR_VERSION = 81
+    MINOR_VERSION = 92
     PATCH_VERSION = 0
     VERSION_TUPLE = (MAJOR_VERSION, MINOR_VERSION, PATCH_VERSION)
     VERSION_STR = "%s.%s.%s" % VERSION_TUPLE
@@ -52,7 +52,7 @@ class BoostDependency(Dependency):
             license='Boost Software License 1.0')
         self.dir = '{}_{}'.format(self.name, self.underscored_version)
         self.copy_sources = True
-        self.patches = ['boost-1-81-add-arm64-instruction-set.patch']
+        self.patches = ['boost-add-arm64-instruction-set.patch']
 
     def build(self, builder: BuilderInterface) -> None:
         libs = ['system', 'thread', 'atomic', 'program_options', 'regex', 'date_time']
@@ -86,8 +86,6 @@ class BoostDependency(Dependency):
                         not lstripped.startswith('using gcc ;') and
                         not lstripped.startswith('project : default-build <toolset>gcc ;')):
                     out.write(line)
-            cxx_flags = builder.preprocessor_flags + builder.compiler_flags + builder.cxx_flags
-            log("C++ flags to use when building Boost: %s", cxx_flags)
             compiler_family = builder.compiler_choice.compiler_family
             # To make sure Boost's b2 does not select one of its default "toolsets" and ignores all
             # of our compiler flags, we add a "-yb" suffix to the compiler "version" that we give
@@ -99,8 +97,12 @@ class BoostDependency(Dependency):
                     compiler_family,
                     compiler_version,
                     builder.compiler_choice.get_cxx_compiler_or_wrapper(),
-                    ' '.join(['<compileflags>' + flag for flag in cxx_flags]),
-                    ' '.join(['<linkflags>' + flag for flag in cxx_flags + builder.ld_flags]),
+                    ' '.join(['<compileflags>' + flag for flag in
+                              builder.preprocessor_flags + builder.compiler_flags]),
+                    ' '.join(['<cflags>' + flag for flag in builder.c_flags]),
+                    ' '.join(['<cxxflags>' + flag for flag in builder.cxx_flags]),
+                    ' '.join(['<linkflags>' + flag for flag in
+                              builder.compiler_flags + builder.ld_flags]),
                     ' '.join(['--with-{}'.format(lib) for lib in libs])))
         # -q means stop at first error
         build_cmd = ['./b2', 'install', f'cxxstd={constants.CXX_STANDARD}',
